@@ -84,6 +84,7 @@ class AppState: Sendable {
       navigator.selection.forEach { _, item in
         history.togglePin(item)
       }
+      navigator.highlightFirst()
     }
   }
 
@@ -96,7 +97,7 @@ class AppState: Sendable {
   @MainActor
   func deleteSelection() {
     guard let leadItem = navigator.leadHistoryItem else { return }
-    let nextUnselectedItem = history.nearestVisible(to: leadItem) { !$0.isSelected }
+    let nextUnselectedItem = history.activeList.nearestVisible(to: leadItem) { !$0.isSelected }
 
     withTransaction(Transaction()) {
       navigator.selection.forEach { _, item in

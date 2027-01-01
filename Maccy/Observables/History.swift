@@ -15,6 +15,17 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
   var pasteStack: PasteStack?
 
+  var showingPins = false
+
+  // Shortcuts and App Intents still address both groups. Navigation is tab-local.
+  struct ActiveList: ItemsContainer {
+    let items: [HistoryItemDecorator]
+  }
+
+  var activeList: ActiveList {
+    ActiveList(items: showingPins ? pinnedItems : unpinnedItems)
+  }
+
   var items: ConcatenatedCollection<HistoryItemDecorator> {
     switch Defaults[.pinTo] {
     case .top:
@@ -41,7 +52,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
         updateSearchResults()
 
         if searchQuery.isEmpty {
-          AppState.shared.navigator.select(item: firstUnpinnedItem)
+          AppState.shared.navigator.highlightFirst()
         } else {
           AppState.shared.navigator.highlightFirst()
         }
@@ -89,6 +100,14 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     guard !Self.isRunningUnitTests else { return }
     #endif
 
+    Task { @MainActor [weak self] in
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(60)) } catch { return }
+        guard let self else { return }
+        self.enforceRetention()
+      }
+    }
+
     Task {
       for await _ in Defaults.updates(.pasteByDefault, initial: false) {
         updateShortcuts()
@@ -115,7 +134,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
     Task {
       for await _ in Defaults.updates(.imageMaxHeight, initial: false) {
-        for item in items {
+        for item in allPinnedItems + allUnpinnedItems {
           item.cleanupImages()
         }
       }
@@ -132,13 +151,32 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
     filteredPinnedItems = allPinnedItems
     filteredUnpinnedItems = allUnpinnedItems
 
-    limitHistorySize(to: Defaults[.size])
+    enforceRetention()
 
     updateShortcuts()
     // Ensure that panel size is proper *after* loading all items.
     Task {
       AppState.shared.popup.needsResize = true
     }
+  }
+
+  @MainActor
+  func enforceRetention(now: Date = .now) {
+    guard pasteStack == nil, !AppState.shared.suppressPopupAutoClose else { return }
+    let hours = Defaults[.historyHours]
+    let cutoff = now.addingTimeInterval(-Double(hours) * 3600)
+    let limit = max(1, Defaults[.size])
+    var kept = 0
+    var selectionRemoved = false
+    for clip in allUnpinnedItems where clip.isUnpinned {
+      if hours <= 0 || clip.item.lastCopiedAt >= cutoff {
+        kept += 1
+        if kept <= limit { continue }
+      }
+      selectionRemoved = selectionRemoved || clip.isSelected
+      delete(clip)
+    }
+    if selectionRemoved { AppState.shared.navigator.highlightFirst() }
   }
 
   @MainActor
@@ -195,7 +233,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
     // Remove exceeding items. Do this after the item is added to avoid removing something
     // if a duplicate was found as then the size already stayed the same.
-    limitHistorySize(to: item.pin == nil ? Defaults[.size] - 1 : Defaults[.size])
+    limitHistorySize(to: max(1, Defaults[.size]) - (item.pin == nil ? 1 : 0))
 
     sessionLog[Clipboard.shared.changeCount] = item
 
@@ -482,9 +520,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
     searchQuery = ""
     updateUnpinnedShortcuts()
-    if item.isUnpinned {
-      AppState.shared.navigator.scrollTarget = item.id
-    }
+    AppState.shared.popup.needsResize = true
   }
 
   @MainActor
@@ -566,7 +602,7 @@ class History: ItemsContainer { // swiftlint:disable:this type_body_length
 
   @MainActor
   private func updateTitlesForSpecialSymbols() {
-    for item in items where item.item.imageData == nil {
+    for item in allPinnedItems + allUnpinnedItems where item.item.imageData == nil {
       updateTitle(item: item, title: item.item.generateTitle())
     }
   }

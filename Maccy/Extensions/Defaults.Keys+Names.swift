@@ -24,6 +24,15 @@ nonisolated extension Defaults.Keys {
   nonisolated(unsafe) private static let preferencesSuite: UserDefaults = .standard
 #endif
 
+  static let clipDividers = Key<Bool>("clipDividers", default: true, suite: preferencesSuite)
+  static let clipPadding = Key<Int>("clipPadding", default: 13, suite: preferencesSuite)
+  static let clipFont = Key<Int>("clipFont", default: 15, suite: preferencesSuite)
+  static let clipLines = Key<Int>("clipLines", default: 10, suite: preferencesSuite)
+  static let clipSource = Key<Bool>("clipSource", default: true, suite: preferencesSuite)
+  static let clipTimestamp = Key<Bool>("clipTimestamp", default: true, suite: preferencesSuite)
+  static let toolbarFooter = Key<Bool>("toolbarFooter", default: true, suite: preferencesSuite)
+  static let historyHours = Key<Int>("historyHours", default: 24, suite: preferencesSuite)
+
   static let clearOnQuit = Key<Bool>("clearOnQuit", default: false, suite: preferencesSuite)
   static let clearSystemClipboard = Key<Bool>("clearSystemClipboard", default: false, suite: preferencesSuite)
   static let clipboardCheckInterval = Key<Double>("clipboardCheckInterval", default: 0.5, suite: preferencesSuite)
@@ -52,7 +61,7 @@ nonisolated extension Defaults.Keys {
   static let menuIcon = Key<MenuIcon>("menuIcon", default: .maccy, suite: preferencesSuite)
   static let migrations = Key<[String: Bool]>("migrations", default: [:], suite: preferencesSuite)
   static let numberOfUsages = Key<Int>("numberOfUsages", default: 0, suite: preferencesSuite)
-  static let pasteByDefault = Key<Bool>("pasteByDefault", default: false, suite: preferencesSuite)
+  static let pasteByDefault = Key<Bool>("personalPasteByDefault", default: true, suite: preferencesSuite)
   static let pinOrder = Key<PinOrder>("pinOrder", default: PinOrder(), suite: preferencesSuite)
   static let pinTo = Key<PinsPosition>("pinTo", default: .top, suite: preferencesSuite)
   static let popupPosition = Key<PopupPosition>("popupPosition", default: .cursor, suite: preferencesSuite)
@@ -68,7 +77,7 @@ nonisolated extension Defaults.Keys {
   static let searchVisibility = Key<SearchVisibility>("searchVisibility", default: .always, suite: preferencesSuite)
   static let showSpecialSymbols = Key<Bool>("showSpecialSymbols", default: true, suite: preferencesSuite)
   static let showTitle = Key<Bool>("showTitle", default: true, suite: preferencesSuite)
-  static let size = Key<Int>("historySize", default: 200, suite: preferencesSuite)
+  static let size = Key<Int>("personalHistorySize", default: 50, suite: preferencesSuite)
   static let sortBy = Key<Sorter.By>("sortBy", default: .lastCopiedAt, suite: preferencesSuite)
   static let suppressClearAlert = Key<Bool>("suppressClearAlert", default: false, suite: preferencesSuite)
   static let windowSize = Key<NSSize>("windowSize", default: NSSize(width: 450, height: 800), suite: preferencesSuite)

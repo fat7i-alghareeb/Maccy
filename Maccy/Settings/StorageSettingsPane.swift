@@ -56,6 +56,7 @@ struct StorageSettingsPane: View {
     }
   }
 
+  @Default(.historyHours) private var hours
   @Default(.size) private var size
   @Default(.sortBy) private var sortBy
 
@@ -109,6 +110,16 @@ struct StorageSettingsPane: View {
               storageSize = Storage.shared.size
             }
         }
+      }
+
+      Settings.Section(label: { Text("Delete after") }) {
+        Stepper(hours == 0 ? "Never" : "\(hours) hours", value: $hours, in: 0...8760)
+          .frame(width: 180)
+        Text("Applies to unpinned items since their last copy. Set to 0 to keep them until the size limit.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: 310, alignment: .leading)
       }
 
       Settings.Section(label: { Text("SortBy", tableName: "StorageSettings") }) {

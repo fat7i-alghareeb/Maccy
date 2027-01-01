@@ -32,7 +32,7 @@ struct ContentView: View {
 
               FooterView(footer: appState.footer)
             }
-            .animation(.default.speed(3), value: appState.history.items)
+            .animation(.default.speed(3), value: appState.history.activeList.items)
             .animation(
               .default.speed(3),
               value: appState.history.pasteStack?.id

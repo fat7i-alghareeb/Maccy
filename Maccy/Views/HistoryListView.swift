@@ -9,99 +9,65 @@ struct HistoryListView: View {
   @Environment(ModifierFlags.self) private var modifierFlags
   @Environment(\.scenePhase) private var scenePhase
 
-  @Default(.pinTo) private var pinTo
-  @Default(.previewDelay) private var previewDelay
   @Default(.showFooter) private var showFooter
 
-  private var pinnedItems: [HistoryItemDecorator] {
-    appState.history.pinnedItems
-  }
-  private var unpinnedItems: [HistoryItemDecorator] {
-    appState.history.unpinnedItems
-  }
-  private var showPinsSeparator: Bool {
-    pinsVisible && !unpinnedItems.isEmpty
-  }
-
-  private var pinsVisible: Bool {
-    return !pinnedItems.isEmpty
-  }
-
-  private var pasteStackVisible: Bool {
-    if let stack = appState.history.pasteStack,
-       !stack.items.isEmpty {
-      return true
+  private func tab(_ title: LocalizedStringKey, pins: Bool) -> some View {
+    let selected = appState.history.showingPins == pins
+    return Button {
+      appState.history.showingPins = pins
+    } label: {
+      Text(title)
+        .fontWeight(selected ? .semibold : .regular)
+        .frame(maxWidth: .infinity, minHeight: 28)
+        .background(selected ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
     }
-    return false
-  }
-
-  private var topPadding: CGFloat {
-    return Popup.verticalSeparatorPadding
-  }
-
-  private var bottomPadding: CGFloat {
-    return showFooter
-      ? Popup.verticalSeparatorPadding
-      : (Popup.verticalSeparatorPadding - 1)
-  }
-
-  private func topSeparator() -> some View {
-    Divider()
-      .padding(.horizontal, Popup.horizontalSeparatorPadding)
-      .padding(.top, Popup.verticalSeparatorPadding)
-  }
-
-  @ViewBuilder
-  private func bottomSeparator() -> some View {
-    Divider()
-      .padding(.horizontal, Popup.horizontalSeparatorPadding)
-      .padding(.bottom, Popup.verticalSeparatorPadding)
-  }
-
-  @ViewBuilder
-  private func separator() -> some View {
-    Divider()
-      .padding(.horizontal, Popup.horizontalSeparatorPadding)
-      .padding(.vertical, Popup.verticalSeparatorPadding)
+    .buttonStyle(.plain)
+    .focusable(false)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
   var body: some View {
-    let topPinsVisible = pinTo == .top && pinsVisible
-    let bottomPinsVisible = pinTo == .bottom && pinsVisible
-    let historyEmpty = unpinnedItems.isEmpty
-    let topSeparatorVisible = !historyEmpty && (topPinsVisible || pasteStackVisible)
-    let bottomSeparatorVisible = !historyEmpty && bottomPinsVisible
-    let scrollTopPadding = topSeparatorVisible ? Popup.verticalSeparatorPadding : topPadding
-    let scrollBottomPadding = bottomSeparatorVisible ? Popup.verticalSeparatorPadding : bottomPadding
+    let history = appState.history
+    let scrollTopPadding = Popup.verticalSeparatorPadding
+    let scrollBottomPadding = showFooter ? Popup.verticalSeparatorPadding : Popup.verticalSeparatorPadding - 1
 
-    VStack(spacing: 0) {
-      if let stack = appState.history.pasteStack,
-         !stack.items.isEmpty {
+    VStack(spacing: 6) {
+      HStack(spacing: 2) {
+        tab("Pinned", pins: true)
+        tab("History", pins: false)
+      }
+      .padding(2)
+      .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+      .onChange(of: history.showingPins) {
+        searchFocused = true
+        appState.navigator.highlightFirst()
+        appState.popup.needsResize = true
+      }
+
+      if let stack = history.pasteStack, !stack.items.isEmpty {
         PasteStackView(stack: stack)
-
-        if topPinsVisible {
-          separator()
-        }
-      }
-
-      if topPinsVisible {
-        PinsView(items: pinnedItems)
-      }
-
-      if topSeparatorVisible {
-        topSeparator()
-      } else if showFooter && historyEmpty {
-        Spacer()
-          .frame(height: Popup.verticalSeparatorPadding)
       }
     }
-    .padding(.top, topSeparatorVisible ? topPadding : 0)
+    .padding(.top, 4)
     .readHeight(appState, into: \.popup.extraTopHeight)
 
     ScrollView {
       ScrollViewReader { proxy in
-        MultipleSelectionListView(items: unpinnedItems) { previous, item, next, index in
-          HistoryItemView(item: item, previous: previous, next: next, index: index)
+        VStack(spacing: 0) {
+          if history.activeList.items.isEmpty {
+            Text(searchQuery.isEmpty
+              ? (history.showingPins ? "No pinned clips" : "No clipboard history")
+              : "No matching clips")
+              .foregroundStyle(.secondary)
+              .padding()
+          } else if history.showingPins {
+            PinsView(items: history.pinnedItems)
+          } else {
+            MultipleSelectionListView(items: history.unpinnedItems) { previous, item, next, index in
+              HistoryItemView(item: item, previous: previous, next: next, index: index)
+            }
+          }
         }
         .padding(.top, scrollTopPadding)
         .padding(.bottom, scrollBottomPadding)
@@ -120,7 +86,9 @@ struct HistoryListView: View {
           if scenePhase == .active {
             searchFocused = true
             appState.navigator.isKeyboardNavigating = true
-            appState.navigator.select(item: appState.history.firstUnpinnedItem ?? appState.history.firstPinnedItem)
+            history.showingPins = false
+            history.enforceRetention()
+            appState.navigator.highlightFirst()
             appState.preview.enableAutoOpen()
             appState.preview.resetAutoOpenSuppression()
             appState.preview.startAutoOpen()
@@ -150,17 +118,5 @@ struct HistoryListView: View {
       .contentMargins(.bottom, scrollBottomPadding, for: .scrollIndicators)
     }
     .accessibilityIdentifier("history-scroll-view")
-
-    VStack(spacing: 0) {
-      if bottomSeparatorVisible {
-        bottomSeparator()
-      }
-
-      if bottomPinsVisible {
-        PinsView(items: pinnedItems)
-      }
-    }
-    .padding(.bottom, bottomPinsVisible ? bottomPadding : 0)
-    .readHeight(appState, into: \.popup.extraBottomHeight)
   }
 }

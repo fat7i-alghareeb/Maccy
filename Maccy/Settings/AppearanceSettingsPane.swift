@@ -6,7 +6,10 @@ import Settings
 struct AppearanceSettingsPane: View {
   @Default(.popupPosition) private var popupAt
   @Default(.popupScreen) private var popupScreen
-  @Default(.pinTo) private var pinTo
+  @State private var editingRows = false
+  @Default(.clipFont) private var fontSize
+  @Default(.clipPadding) private var rowPadding
+  @Default(.clipLines) private var lines
   @Default(.imageMaxHeight) private var imageHeight
   @Default(.openPreviewAutomatically) private var openPreviewAutomatically
   @Default(.previewDelay) private var previewDelay
@@ -81,16 +84,29 @@ struct AppearanceSettingsPane: View {
         }
       }
 
-      Settings.Section(label: { Text("PinTo", tableName: "AppearanceSettings") }) {
-        Picker("", selection: $pinTo) {
-          ForEach(PinsPosition.allCases) { position in
-            Text(position.description)
+      Settings.Section(label: { Text("Clipboard rows") }) {
+        Button("Customize…") { editingRows = true }
+          .popover(isPresented: $editingRows) {
+            VStack(alignment: .leading, spacing: 12) {
+              Stepper("Text size: \(fontSize) pt", value: $fontSize, in: 11...24)
+              Stepper("Vertical padding: \(rowPadding) pt", value: $rowPadding, in: 0...24)
+              Stepper(value: $lines, in: 0...10) {
+                if lines == 0 {
+                  Text("Show all original lines")
+                } else {
+                  Text("Maximum lines: \(lines)")
+                }
+              }
+              Divider()
+              Defaults.Toggle(key: .clipDividers) { Text("Dividers between items") }
+              Defaults.Toggle(key: .clipSource) { Text("Source application") }
+              Defaults.Toggle(key: .clipTimestamp) { Text("Time since last copy") }
+              Defaults.Toggle(key: .toolbarFooter) { Text("Single-row footer") }
+            }
+            .padding()
+            .frame(width: 285)
+            .onDisappear { AppState.shared.popup.needsResize = true }
           }
-        }
-        .labelsHidden()
-        .frame(width: 141, alignment: .leading)
-        .help(Text("PinToTooltip", tableName: "AppearanceSettings"))
-        .accessibilityLabel(Text("PinTo", tableName: "AppearanceSettings"))
       }
 
       Settings.Section(label: { Text("ImageHeight", tableName: "AppearanceSettings") }) {

@@ -53,6 +53,8 @@ struct HistoryItemView: View {
       isSelected: item.isSelected,
       selectionIndex: item.multiSelectionIndex,
       selectionAppearance: selectionAppearance,
+      clip: item,
+      hasNextClip: next != nil,
       accessibilityLabel: item.accessibilityLabel
     ) {
       Text(verbatim: item.title)

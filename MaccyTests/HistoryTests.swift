@@ -33,6 +33,35 @@ extension SharedStateTests {
       #expect(history.items.toArray() == [])
     }
 
+    @Test("Expiry uses last copy, protects pins and respects the active tab")
+    func historyRetention() {
+      let previousHours = Defaults[.historyHours]
+      let previousTab = history.showingPins
+      defer {
+        Defaults[.historyHours] = previousHours
+        history.showingPins = previousTab
+      }
+      let now = Date.now
+      let old = history.add(historyItem("old"))
+      let recent = history.add(historyItem("recent"))
+      let pin = history.add(historyItem("pin"))
+      history.togglePin(pin)
+      old.item.lastCopiedAt = now.addingTimeInterval(-86401)
+      pin.item.lastCopiedAt = old.item.lastCopiedAt
+      recent.item.firstCopiedAt = old.item.lastCopiedAt
+      recent.item.lastCopiedAt = now.addingTimeInterval(-86400)
+      Defaults[.historyHours] = 0
+      history.enforceRetention(now: now)
+      #expect(history.unpinnedItems.count == 2)
+      Defaults[.historyHours] = 24
+      history.enforceRetention(now: now)
+      history.showingPins = false
+      #expect(history.activeList.items == [recent])
+      history.showingPins = true
+      #expect(history.activeList.items == [pin])
+      #expect(history.items.count == 2)
+    }
+
     @Test("Adding")
     func adding() {
       let first = history.add(historyItem("foo"))
